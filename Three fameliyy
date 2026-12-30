@@ -1,0 +1,236 @@
+package unionfindproject;
+
+public class FamilyTree {
+
+    private static final int MAX = 100;      
+
+    private String[] name = new String[MAX];
+    private char[] gender = new char[MAX];   
+    private int[] father = new int[MAX];    
+    private int[] mother = new int[MAX];     
+    private int count = 0;
+    private UnionFind uf = new UnionFind(MAX);
+
+
+    public void addPerson(String n, char g) {
+        if (find(n) != -1) {
+            throw new IllegalArgumentException("Name already exists: " + n);
+        }
+        if (count == MAX) {
+            throw new IllegalArgumentException("The tree is full, increase MAX");
+        }
+        name[count] = n;
+        gender[count] = g;
+        father[count] = -1;
+        mother[count] = -1;
+        count++;
+    }
+
+    public void addChild(String n, char g, String fatherName, String motherName) {
+        int f = find(fatherName);
+        int m = find(motherName);
+        if (f == -1 || m == -1) {
+            throw new IllegalArgumentException("Add the parents of " + n + " first");
+        }
+        addPerson(n, g);
+        int child = count - 1;
+        father[child] = f;
+        mother[child] = m;
+        uf.union(child, f);     
+        uf.union(child, m);      
+
+  
+    public int find(String n) {
+        for (int i = 0; i < count; i++) {
+            if (name[i].equalsIgnoreCase(n)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    
+    private String word(int x, String male, String female) {
+        return gender[x] == 'M' ? male : female;
+    }
+
+    private boolean isParent(int p, int child) {
+        return child != -1 && p != -1 && (father[child] == p || mother[child] == p);
+    }
+
+    private boolean isSibling(int a, int b) {
+        if (a == -1 || b == -1 || a == b) {
+            return false;
+        }
+        return (father[a] != -1 && father[a] == father[b])
+            || (mother[a] != -1 && mother[a] == mother[b]);
+    }
+
+    
+    private boolean isSpouse(int a, int b) {
+        for (int c = 0; c < count; c++) {
+            if (a != b && isParent(a, c) && isParent(b, c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    
+    private String direct(int a, int b) {
+        if (a == -1 || b == -1 || a == b) {
+            return null;
+        }
+        if (isParent(a, b)) return word(a, "Father", "Mother");
+        if (isParent(b, a)) return word(a, "Son", "Daughter");
+        if (isSpouse(a, b)) return word(a, "Husband", "Wife");
+        if (isSibling(a, b)) return word(a, "Brother", "Sister");
+
+        
+        if (isParent(a, father[b])) return word(a, "Grandfather", "Grandmother") + " (father's side)";
+        if (isParent(a, mother[b])) return word(a, "Grandfather", "Grandmother") + " (mother's side)";
+        if (isParent(b, father[a]) || isParent(b, mother[a])) return word(a, "Grandson", "Granddaughter");
+
+       
+        if (isSibling(a, father[b])) return word(a, "Paternal uncle (3AM)", "Paternal aunt (3AMMA)");
+        if (isSibling(a, mother[b])) return word(a, "Maternal uncle (KHAL)", "Maternal aunt (KHALA)");
+
+
+        if (isSibling(father[a], b) || isSibling(mother[a], b)) {
+            return word(a, "Nephew", "Niece")
+                 + (isSibling(father[a], b) ? " (from the brother)" : " (from the sister)");
+        }
+
+
+        String son = word(a, "Son", "Daughter") + " of the ";
+        if (isSibling(father[a], father[b])) return son + "paternal uncle (3AM)";
+        if (isSibling(mother[a], father[b])) return son + "paternal aunt (3AMMA)";
+        if (isSibling(father[a], mother[b])) return son + "maternal uncle (KHAL)";
+        if (isSibling(mother[a], mother[b])) return son + "maternal aunt (KHALA)";
+        return null;
+    }
+
+
+    private String relation(int a, int b) {
+        if (a == b) {
+            return "Same person";
+        }
+        if (!uf.isConnected(a, b)) {         
+            return null;
+        }
+        String r = direct(a, b);
+        if (r != null) return r;
+
+        r = direct(a, father[b]);               
+        if (r != null) return r + " of the father";
+        r = direct(a, mother[b]);              
+        if (r != null) return r + " of the mother";
+
+        for (int s = 0; s < count; s++) {       
+            if (isSpouse(a, s) && direct(s, b) != null) {
+                return word(a, "Husband", "Wife") + " of the " + direct(s, b);
+            }
+            if (isSpouse(b, s) && direct(a, s) != null) {
+                return direct(a, s) + " of the " + word(s, "husband", "wife");
+            }
+        }
+
+        r = direct(father[a], b);              
+        if (r == null) r = direct(mother[a], b);
+        if (r != null) return word(a, "Son", "Daughter") + " of the " + r;
+
+        return "Far relative (same family)";
+    }
+
+
+
+
+    public void printRelation(int a, int b) {
+        String r = relation(a, b);
+        if (r == null) {
+            System.out.println(name[a] + " and " + name[b] + " are NOT from the same family");
+        } else {
+            System.out.println(name[a] + " is the [" + r + "] of " + name[b]);
+        }
+    }
+
+
+    public void printGrandchildren(int x) {
+        boolean found = false;
+        System.out.println(name[x] + " is the " + word(x, "grandfather", "grandmother") + " of:");
+        for (int c = 0; c < count; c++) {
+            if (isParent(x, father[c])) {
+                System.out.println("   - " + name[c] + "  (child of the son " + name[father[c]] + ")");
+                found = true;
+            } else if (isParent(x, mother[c])) {
+                System.out.println("   - " + name[c] + "  (child of the daughter " + name[mother[c]] + ")");
+                found = true;
+            }
+        }
+        if (!found) {
+            System.out.println("   nobody (no grandchildren)");
+        }
+    }
+
+
+    public void printRelatives(int x) {
+        System.out.println("Relatives of " + name[x] + ":");
+        for (int i = 0; i < count; i++) {
+            String r = direct(i, x);
+            if (r != null) {
+                System.out.println("   - " + name[i] + " : " + r);
+            }
+        }
+    }
+
+
+    public void printSameFamily(int a, int b) {
+        System.out.println("Same family? " + uf.isConnected(a, b));
+    }
+
+
+
+    public void printTree() {
+        for (int i = 0; i < count; i++) {
+            if (gender[i] == 'M' && isRootFather(i)) {
+                printBranch(i, "");
+                System.out.println();
+            }
+        }
+    }
+
+
+    private boolean isRootFather(int x) {
+        if (father[x] != -1) {
+            return false;
+        }
+        for (int s = 0; s < count; s++) {
+            if (isSpouse(x, s) && father[s] != -1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void printBranch(int x, String space) {
+        String line = space + "|-- " + name[x];
+        for (int s = 0; s < count; s++) {
+            if (isSpouse(x, s)) {
+                line += " + " + name[s];
+            }
+        }
+        System.out.println(line);
+        for (int c = 0; c < count; c++) {
+            if (isParent(x, c)) {
+                printBranch(c, space + "    ");
+            }
+        }
+    }
+
+    public void printNames() {
+        String line = "Names:";
+        for (int i = 0; i < count; i++) {
+            line += " " + name[i];
+        }
+        System.out.println(line);
+    }}
